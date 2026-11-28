@@ -502,12 +502,13 @@ async function renderPdfs() {
     wrap.append(el('section', {}, el('h2', { text: 'Abertos recentemente' }), grid));
   }
   wrap.append(el('section', {}, el('h2', { text: 'Seus dados' }), el('div', { class: 'datacard' },
-    el('p', { text: WEB ? 'As marcações, as matérias e uma cópia de cada PDF ficam guardadas dentro do Chrome deste aparelho. Use Exportar dados para ter backup ou levar para o PC. Se apagar os dados do Chrome ou desinstalar o app, isso some junto.' : 'As marcações (feitas, revisar e motivos) e a lista de PDFs ficam nesta pasta. Escolha uma pasta dentro do OneDrive ou do Google Drive para ter backup e usar em mais de um computador.' }),
+    el('p', { text: WEB ? (api.nuvem?.estado().logado ? 'As marcações, as matérias e uma cópia de cada PDF ficam neste aparelho e na sua nuvem. O PC e o tablet se mantêm iguais sozinhos, e a nuvem também serve de backup.' : 'As marcações, as matérias e uma cópia de cada PDF ficam guardadas dentro do Chrome deste aparelho. Use Exportar dados para ter backup ou levar para o PC. Se apagar os dados do Chrome ou desinstalar o app, isso some junto.') : 'As marcações (feitas, revisar e motivos) e a lista de PDFs ficam nesta pasta. Escolha uma pasta dentro do OneDrive ou do Google Drive para ter backup e usar em mais de um computador.' }),
     WEB ? null : el('code', { text: cfg.dataDir }),
     WEB ? null : el('div', { class: 'row' },
       el('button', { class: 'minibtn', onclick: async () => { const d = await api.chooseDataDir(); if (d) { toast('Pasta dos dados alterada'); await Promise.all([loadMats(), loadLib()]); if (S.fp) S.marks = cleanMarks((await api.loadMarks(S.fp))?.marks); renderAll(); } } }, icon('folder'), 'Mudar pasta…'),
       el('button', { class: 'minibtn', onclick: () => api.openDataDir() }, 'Abrir pasta'))),
     WEB ? el('p', { class: 'bkline', id: 'bkLine' }) : null,
+    api.nuvem ? nuvemCard() : null,
     el('div', { class: 'datacard sync' },
       el('p', {}, el('b', { text: 'Levar para outro aparelho. ' }), 'Exporte num aparelho e importe no outro (pelo Google Drive, WhatsApp ou cabo). Ao importar, o app junta tudo: em cada questão vale a marcação mais recente, e o que você desmarcou continua desmarcado. Os PDFs em si não vão junto, só as marcações, as matérias e a lista.'),
       el('div', { class: 'row' },
@@ -1000,6 +1001,58 @@ function writePdf(pages, PW, PH) {
   push(x + `trailer\n<< /Size ${total + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
   const out = new Uint8Array(len); let o = 0; for (const c of chunks) { out.set(c, o); o += c.length; }
   return out;
+}
+
+// ---------- nuvem (Supabase): PC e tablet sempre iguais ----------
+function nuvemCard() {
+  const card = el('div', { class: 'datacard sync nuvem', id: 'nuvemCard' });
+  renderNuvem(card);
+  return card;
+}
+let nuvemFase = null; // null | 'enviado'
+function renderNuvem(card = document.getElementById('nuvemCard')) {
+  if (!card || !api.nuvem) return;
+  const st = api.nuvem.estado();
+  if (!st.logado) {
+    const email = el('input', { class: 'inp', type: 'email', placeholder: 'seu@email.com', value: api.nuvem.emailPedido() || '', 'aria-label': 'E-mail', autocomplete: 'email' });
+    const enviar = async () => {
+      const v = email.value.trim(); if (!/.+@.+\..+/.test(v)) { toast('Digite um e-mail válido'); return; }
+      try { await api.nuvem.enviarLink(v); nuvemFase = 'enviado'; renderNuvem(); }
+      catch (e) { toast('Não deu para enviar o link: ' + e.message); }
+    };
+    const kids = [el('p', {}, el('b', { text: 'Sincronizar com a nuvem. ' }), 'Entre com o seu e-mail e o PC e o tablet ficam sempre iguais: marcações, matérias e PDFs, sem exportar nem importar. O app continua funcionando sem internet.'),
+      el('div', { class: 'row' }, email, el('button', { class: 'minibtn', onclick: enviar }, 'Enviar link de acesso'))];
+    if (nuvemFase === 'enviado') {
+      const cod = el('input', { class: 'inp cod', type: 'text', inputmode: 'numeric', placeholder: 'código', maxlength: '10', 'aria-label': 'Código do e-mail' });
+      kids.push(el('p', { class: 'ok', text: `Enviamos um link para ${api.nuvem.emailPedido()}. Abra o e-mail neste aparelho e toque em "Log In". Se o link abrir em outro navegador, digite aqui o código do e-mail (quando houver):` }),
+        el('div', { class: 'row' }, cod, el('button', { class: 'minibtn', onclick: async () => {
+          try { await api.nuvem.entrarComCodigo(api.nuvem.emailPedido(), cod.value); nuvemFase = null; toast('Conectado à nuvem'); renderNuvem(); }
+          catch (e) { toast('Código não aceito: ' + e.message); }
+        } }, 'Entrar com o código')));
+    }
+    if (st.erro) kids.push(el('p', { class: 'erro', text: st.erro }));
+    card.replaceChildren(...kids);
+    return;
+  }
+  let linha;
+  if (st.ocupado) linha = 'Sincronizando…' + (st.enviandoPdfs ? ` enviando PDFs (faltam ${st.enviandoPdfs})` : st.baixandoPdfs ? ` baixando PDFs (faltam ${st.baixandoPdfs})` : '');
+  else linha = (st.ultimo ? `Sincronizado ${agoLong(st.ultimo)}` : 'Ainda não sincronizou') + (st.pendentes ? ` · ${plural(st.pendentes, 'mudança esperando', 'mudanças esperando')}` : '');
+  card.replaceChildren(
+    el('p', {}, el('b', { text: 'Nuvem conectada. ' }), `Conta: ${st.email}. PC e tablet se mantêm iguais sozinhos.`),
+    el('p', { class: st.erro ? 'erro' : 'ok', text: st.erro || linha }),
+    el('div', { class: 'row' },
+      el('button', { class: 'minibtn', disabled: st.ocupado ? true : undefined, onclick: () => api.nuvem.sincronizar() }, 'Sincronizar agora'),
+      el('button', { class: 'minibtn', onclick: async () => { await api.nuvem.sair(); toast('Você saiu da nuvem. Os dados continuam neste aparelho.'); } }, 'Sair')));
+}
+if (api.nuvem) {
+  api.nuvem.onEstado(() => { renderNuvem(); fillBkLine(); });
+  // chegou mudança de outro aparelho: atualiza na hora o que está na tela
+  api.nuvem.onRemoto((info) => {
+    if (info.materias) S.mats = info.materias.filter(m => m && m.id).map(fixMat);
+    if (S.fp && info.marcas && info.marcas[S.fp]) S.marks = cleanMarks(info.marcas[S.fp]);
+    loadLib().then(() => { renderAll(); });
+  });
+  if (api.nuvem.estado().boasVindas) setTimeout(() => toast('Conectado à nuvem. Juntando os dados deste aparelho…'), 800);
 }
 
 // tablet: escolhe vários PDFs de uma vez e liga cada um às marcações que vieram do outro aparelho

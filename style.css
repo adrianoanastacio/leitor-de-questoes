@@ -566,3 +566,8 @@ button.spill:hover { color: var(--ink); background: var(--hover); }
 .bkline { margin: 12px 0 0; font-size: 13px; color: var(--muted); max-width: 760px; }
 .bkline b { color: var(--ink); }
 .bkline.warn b { color: var(--review); }
+.datacard.nuvem .row { align-items: center; }
+.datacard.nuvem .inp { flex: 1 1 220px; min-width: 0; max-width: 340px; }
+.datacard.nuvem .inp.cod { flex: 0 1 140px; }
+.datacard.nuvem p.ok { color: var(--muted); }
+.datacard.nuvem p.erro { color: var(--review); }

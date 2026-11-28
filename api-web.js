@@ -31,6 +31,9 @@
   const fileSet = (k, v) => tx('files', 'readwrite', s => s.put(v, k));
   const fileHas = (k) => tx('files', 'readonly', s => s.count(k)).then(n => n > 0);
   const clone = (o) => JSON.parse(JSON.stringify(o ?? null));
+  // avisa a sincronização (nuvem.js) de cada mudança feita neste aparelho
+  const ouvintes = [];
+  const mudou = (tipo, dados) => { for (const f of ouvintes) { try { f(tipo, dados); } catch (e) { console.warn(e); } } };
 
   navigator.storage?.persist?.().catch(() => {}); // pede ao Android para não apagar os dados quando faltar espaço
 
@@ -51,11 +54,15 @@
     if (!entry.path && i >= 0) merged.path = l[i].path;
     if (i >= 0) l[i] = merged; else l.push(merged);
     await writeLib(l);
+    mudou('pdf', [entry.fp]);
     return merged;
   }
   async function setStats(fp, stats) {
     const l = await lib(); const e = l.find(x => x.fp === fp); if (!e) return false;
-    e.stats = stats; await writeLib(l); return true;
+    const novoTotal = (stats?.total || 0) !== (e.stats?.total || e.total || 0);
+    e.stats = stats; await writeLib(l);
+    if (novoTotal) mudou('pdf', [fp]);
+    return true;
   }
   // liga um arquivo a uma entrada da lista sem mudar a ordem (usado ao trazer vários PDFs de uma vez)
   async function attachPdf(entry) {
@@ -64,9 +71,10 @@
     if (i >= 0) { l[i] = { ...l[i], path: entry.path, pages: l[i].pages || entry.pages, name: l[i].name || entry.name }; }
     else l.push({ ...entry, lastOpened: Date.now() });
     await writeLib(l);
+    mudou('pdf', [entry.fp]);
     return i >= 0 ? 'ligado' : 'novo';
   }
-  async function removePdf(fp) { await writeLib((await lib()).filter(e => e.fp !== fp)); return true; }
+  async function removePdf(fp) { await writeLib((await lib()).filter(e => e.fp !== fp)); mudou('pdf-del', [fp]); return true; }
 
   // ---------- matérias ----------
   const matData = async () => { const d = await kvGet('materias', {}); return { materias: Array.isArray(d.materias) ? d.materias : [], apagadas: d.apagadas || {} }; };
@@ -78,6 +86,10 @@
     for (const m of prev.materias) if (!ids.has(m.id)) apagadas[m.id] = now;
     for (const id of ids) delete apagadas[id];
     await kvSet('materias', { materias: clone(list), apagadas, updated: now });
+    const antes = new Map(prev.materias.map(m => [m.id, JSON.stringify(m)]));
+    const mudaram = list.filter(m => antes.get(m.id) !== JSON.stringify(m)).map(m => m.id);
+    for (const m of prev.materias) if (!list.some(x => x.id === m.id)) mudaram.push(m.id);
+    if (mudaram.length) mudou('mat', mudaram);
     return true;
   }
 
@@ -89,6 +101,8 @@
     for (const k of Object.keys(prev.marks || {})) if (!cur[k]) apagadas[k] = now;
     for (const k of Object.keys(cur)) delete apagadas[k];
     await kvSet('marks:' + fp, { ...clone(meta), fp, marks: cur, apagadas, updated: now });
+    const ch = [...new Set([...Object.keys(prev.marks || {}), ...Object.keys(cur)])].filter(k => JSON.stringify(prev.marks?.[k] ?? null) !== JSON.stringify(cur[k] ?? null));
+    if (ch.length) mudou('marca', { fp, chaves: ch });
     return true;
   }
 
@@ -124,6 +138,7 @@
     const mm = SY.mergeMaterias(await matData(), pkg.materias || {});
     await kvSet('materias', { materias: mm.materias, apagadas: mm.apagadas, updated: Date.now() });
     Object.assign(res, { materiasNovas: mm.novas, materiasAtualizadas: mm.atualizadas, materiasRemovidas: mm.removidas });
+    mudou('tudo');
     return res;
   }
 
@@ -192,6 +207,9 @@
     try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': new Blob([bytes], { type: 'image/png' }) })]); return true; }
     catch { return false; }
   }
+
+  // acesso interno para a sincronização com a nuvem (nuvem.js)
+  globalThis.LeitorStore = { kvGet, kvSet, kvDel, kvKeys, fileGet, fileSet, fileHas, hashOf, lib, writeLib, loadMarks, matData, ouvir: (f) => ouvintes.push(f) };
 
   let openCb = null;
   window.api = {
