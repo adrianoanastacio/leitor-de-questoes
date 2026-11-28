@@ -571,3 +571,5 @@ button.spill:hover { color: var(--ink); background: var(--hover); }
 .datacard.nuvem .inp.cod { flex: 0 1 140px; }
 .datacard.nuvem p.ok { color: var(--muted); }
 .datacard.nuvem p.erro { color: var(--review); }
+.datacard.nuvem .inp[type=password] { flex: 1 1 160px; max-width: 220px; }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }

@@ -1014,17 +1014,27 @@ function renderNuvem(card = document.getElementById('nuvemCard')) {
   if (!card || !api.nuvem) return;
   const st = api.nuvem.estado();
   if (!st.logado) {
-    const email = el('input', { class: 'inp', type: 'email', placeholder: 'seu@email.com', value: api.nuvem.emailPedido() || '', 'aria-label': 'E-mail', autocomplete: 'email' });
-    const enviar = async () => {
-      const v = email.value.trim(); if (!/.+@.+\..+/.test(v)) { toast('Digite um e-mail válido'); return; }
-      try { await api.nuvem.enviarLink(v); nuvemFase = 'enviado'; renderNuvem(); }
-      catch (e) { toast('Não deu para enviar o link: ' + e.message); }
+    const email = el('input', { class: 'inp', type: 'email', placeholder: 'seu@email.com', value: api.nuvem.emailPedido() || '', 'aria-label': 'E-mail', autocomplete: 'username' });
+    const senha = el('input', { class: 'inp', type: 'password', placeholder: 'senha', 'aria-label': 'Senha', autocomplete: 'current-password' });
+    const emailOk = () => { const v = email.value.trim(); if (!/.+@.+\..+/.test(v)) { toast('Digite um e-mail válido'); return null; } return v; };
+    const entrar = async () => {
+      const v = emailOk(); if (!v) return;
+      if (!senha.value) { toast('Digite a senha'); return; }
+      try { await api.nuvem.entrarComSenha(v, senha.value); toast('Conectado à nuvem. Juntando os dados deste aparelho…'); renderNuvem(); }
+      catch (e) { toast(/invalid login|credentials/i.test(e.message) ? 'E-mail ou senha errados (ou a conta ainda não foi criada no Supabase).' : 'Não deu para entrar: ' + e.message); }
     };
-    const kids = [el('p', {}, el('b', { text: 'Sincronizar com a nuvem. ' }), 'Entre com o seu e-mail e o PC e o tablet ficam sempre iguais: marcações, matérias e PDFs, sem exportar nem importar. O app continua funcionando sem internet.'),
-      el('div', { class: 'row' }, email, el('button', { class: 'minibtn', onclick: enviar }, 'Enviar link de acesso'))];
+    senha.addEventListener('keydown', (e) => { if (e.key === 'Enter') entrar(); });
+    const enviar = async () => {
+      const v = emailOk(); if (!v) return;
+      try { await api.nuvem.enviarLink(v); nuvemFase = 'enviado'; renderNuvem(); }
+      catch (e) { toast(/rate limit/i.test(e.message) ? 'O Supabase limitou os e-mails por hora. Use e-mail e senha, ou tente o link mais tarde.' : 'Não deu para enviar o link: ' + e.message); }
+    };
+    const kids = [el('p', {}, el('b', { text: 'Sincronizar com a nuvem. ' }), 'Entre na sua conta e o PC e o tablet ficam sempre iguais: marcações, matérias e PDFs, sem exportar nem importar. O app continua funcionando sem internet.'),
+      el('div', { class: 'row' }, email, senha, el('button', { class: 'minibtn', onclick: entrar }, 'Entrar')),
+      el('p', { class: 'ok' }, 'Sem senha? ', el('button', { class: 'linkbtn', onclick: enviar }, 'Receber um link de acesso por e-mail'), ' (o Supabase só manda poucos e-mails por hora).')];
     if (nuvemFase === 'enviado') {
       const cod = el('input', { class: 'inp cod', type: 'text', inputmode: 'numeric', placeholder: 'código', maxlength: '10', 'aria-label': 'Código do e-mail' });
-      kids.push(el('p', { class: 'ok', text: `Enviamos um link para ${api.nuvem.emailPedido()}. Abra o e-mail neste aparelho e toque em "Log In". Se o link abrir em outro navegador, digite aqui o código do e-mail (quando houver):` }),
+      kids.push(el('p', { class: 'ok', text: `Enviamos um link para ${api.nuvem.emailPedido()}. Abra o e-mail neste aparelho e toque no link. Se o link abrir em outro navegador, digite aqui o código do e-mail (quando houver):` }),
         el('div', { class: 'row' }, cod, el('button', { class: 'minibtn', onclick: async () => {
           try { await api.nuvem.entrarComCodigo(api.nuvem.emailPedido(), cod.value); nuvemFase = null; toast('Conectado à nuvem'); renderNuvem(); }
           catch (e) { toast('Código não aceito: ' + e.message); }

@@ -336,6 +336,11 @@
       await req(`/auth/v1/otp?redirect_to=${encodeURIComponent(redirect)}`, { method: 'POST', body: { email, create_user: true }, auth: false });
       ls.set('nuvem:emailPedido', email);
     },
+    async entrarComSenha(email, senha) {
+      const s = await req('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password: senha }, auth: false });
+      ls.set('nuvem:emailPedido', email);
+      guardarSessao(s); sincronizar();
+    },
     async entrarComCodigo(email, codigo) {
       const s = await req('/auth/v1/verify', { method: 'POST', body: { type: 'email', email, token: String(codigo).trim() }, auth: false });
       guardarSessao(s); await sincronizar();
