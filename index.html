@@ -99,7 +99,7 @@ if ('serviceWorker' in navigator) {
   // quando chega uma versão nova do app, recarrega uma vez para já usar ela
   const tinha = !!navigator.serviceWorker.controller; let recarregou = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (tinha && !recarregou) { recarregou = true; location.reload(); } });
-  navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
   // no Android o app fica aberto por trás: procura versão nova também ao voltar para ele (no máximo a cada 10 min)
   let ultimaBusca = Date.now();
   document.addEventListener('visibilitychange', () => {
