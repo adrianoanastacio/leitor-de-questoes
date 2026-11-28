@@ -509,6 +509,7 @@ async function renderPdfs() {
       el('button', { class: 'minibtn', onclick: () => api.openDataDir() }, 'Abrir pasta'))),
     WEB ? el('p', { class: 'bkline', id: 'bkLine' }) : null,
     api.nuvem ? nuvemCard() : null,
+    WEB ? el('p', { class: 'versao', id: 'appVersao' }) : null,
     el('div', { class: 'datacard sync' },
       el('p', {}, el('b', { text: 'Levar para outro aparelho. ' }), 'Exporte num aparelho e importe no outro (pelo Google Drive, WhatsApp ou cabo). Ao importar, o app junta tudo: em cada questão vale a marcação mais recente, e o que você desmarcou continua desmarcado. Os PDFs em si não vão junto, só as marcações, as matérias e a lista.'),
       el('div', { class: 'row' },
@@ -516,7 +517,7 @@ async function renderPdfs() {
         el('button', { class: 'minibtn', onclick: importData }, icon('download'), 'Importar dados…')))));
   if (!matchMedia('(hover: none)').matches) wrap.append(el('section', {}, el('h2', { text: 'Atalhos' }), el('div', { class: 'kbd' },
     ...[['J', 'próxima questão'], ['K', 'questão anterior'], ['F', 'marcar como feita'], ['V', 'revisar depois'], ['P', 'copiar print'], ['Ctrl+O', 'abrir PDF'], ['Esc', 'voltar ao livro']].map(([k, t]) => el('span', {}, el('b', { text: k }), t)))));
-  setTimeout(fillBkLine, 0);
+  setTimeout(fillBkLine, 0); setTimeout(fillVersao, 0);
   return wrap;
 }
 function agoLong(t) {
@@ -1004,6 +1005,17 @@ function writePdf(pages, PW, PH) {
 }
 
 // ---------- nuvem (Supabase): PC e tablet sempre iguais ----------
+// versão do app (nome do cache do service worker) e botão para procurar atualização
+async function fillVersao() {
+  const p = document.getElementById('appVersao'); if (!p) return;
+  let v = '';
+  try { v = ((await caches.keys()).find(k => k.startsWith('leitor-')) || '').replace('leitor-', ''); } catch {}
+  p.replaceChildren(`Versão do app: ${v || '—'} `, el('button', { class: 'linkbtn', onclick: async () => {
+    toast('Procurando atualização…');
+    try { const r = await navigator.serviceWorker.getRegistration(); if (r) await r.update(); } catch {}
+    setTimeout(() => toast('Se havia versão nova, o app recarrega sozinho em instantes.'), 2500);
+  } }, 'procurar atualização'));
+}
 function nuvemCard() {
   const card = el('div', { class: 'datacard sync nuvem', id: 'nuvemCard' });
   renderNuvem(card);
