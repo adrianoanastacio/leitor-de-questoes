@@ -51,6 +51,7 @@
     const l = await lib();
     const i = l.findIndex(e => e.fp === entry.fp);
     const merged = { ...(i >= 0 ? l[i] : {}), ...entry, lastOpened: Date.now() };
+    if (i < 0) merged.adicionado = Date.now();     // quando entrou neste aparelho (vence uma exclusão mais antiga vinda da nuvem)
     if (!entry.path && i >= 0) merged.path = l[i].path;
     if (i >= 0) l[i] = merged; else l.push(merged);
     await writeLib(l);
@@ -69,7 +70,7 @@
     const l = await lib();
     const i = l.findIndex(e => e.fp === entry.fp);
     if (i >= 0) { l[i] = { ...l[i], path: entry.path, pages: l[i].pages || entry.pages, name: l[i].name || entry.name }; }
-    else l.push({ ...entry, lastOpened: Date.now() });
+    else l.push({ ...entry, lastOpened: Date.now(), adicionado: Date.now() });
     await writeLib(l);
     mudou('pdf', [entry.fp]);
     return i >= 0 ? 'ligado' : 'novo';

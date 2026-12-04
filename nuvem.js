@@ -228,14 +228,18 @@
       // lista de PDFs
       if (res.pdfs.linhas.length) {
         const arqRemoto = ls.get('nuvem:arqRemoto', {});
-        const vivos = [], mortos = [];
+        const vivos = [], mortos = new Map();
         for (const r of res.pdfs.linhas) {
           if (r.arquivo) arqRemoto[r.fp] = 1;
-          if (r.apagada) mortos.push(r.fp); else vivos.push({ ...(r.dados || {}), fp: r.fp });
+          if (r.apagada) mortos.set(r.fp, Math.max(mortos.get(r.fp) || 0, +r.t || 0)); else vivos.push({ ...(r.dados || {}), fp: r.fp });
         }
         ls.set('nuvem:arqRemoto', arqRemoto);
-        let l = SY.mergeLibrary(await ST.lib(), vivos).pdfs;
-        if (mortos.length) l = l.filter(e => !mortos.includes(e.fp) || vivos.some(v => v.fp === e.fp));
+        // removido aqui e ainda não enviado: não volta pela nuvem
+        const vivosOk = vivos.filter(v => !pend.pd[v.fp]);
+        let l = SY.mergeLibrary(await ST.lib(), vivosOk).pdfs;
+        // exclusão vinda da nuvem só vale se for mais nova do que a última vez que o PDF entrou/foi aberto aqui
+        // (antes, adicionar de novo um PDF que já tinha sido removido fazia ele sumir na sincronização seguinte)
+        if (mortos.size) l = l.filter(e => !mortos.has(e.fp) || vivosOk.some(v => v.fp === e.fp) || mortos.get(e.fp) <= Math.max(e.adicionado || 0, e.lastOpened || 0));
         await ST.writeLib(l); muda.lib = true;
       }
       // marcações

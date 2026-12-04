@@ -1,6 +1,6 @@
 // Funciona sem internet: guarda os arquivos do app no aparelho. A versão muda a cada publicação,
 // e o app novo passa a valer na próxima vez que você abrir.
-const VERSION = 'b198938f785b';
+const VERSION = '5fc04150d56f';
 const FILES = ["./","api-web.js","app.js","detector.js","icons/apple-180.png","icons/icon-192.png","icons/icon-512.png","icons/maskable-512.png","index.html","manifest.webmanifest","nuvem.js","pdf.min.mjs","pdf.worker.min.mjs","style.css","sync.js"];
 const CACHE = 'leitor-' + VERSION;
 // cache: 'reload' = baixa da internet de verdade, sem aproveitar a cópia de até 10 min que o navegador guarda
